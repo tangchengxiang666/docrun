@@ -127,16 +127,50 @@ func TestRunFuzzyUpdate(t *testing.T) {
 }
 
 func TestRunExitCodeAndStderr(t *testing.T) {
-	path := writeMD(t, "```console\n$ false\n[exit 1]\n```\n\n```console stream=stderr\n$ printf 'err\\n' >&2\nerr\n```\n\n```console\n$ printf 'err\\n' >&2\n```\n")
+	path := writeMD(t, "```console\n$ false\n[exit 1]\n```\n\n```console stream=stderr\n$ printf 'err\\n' >&2\nerr\n```\n\n```console\n$ printf 'out\\n'; printf 'err\\n' >&2\nout\nerr\n```\n\n```console stream=stdout\n$ printf 'err\\n' >&2\n```\n")
 	rep, err := RunPaths([]string{path}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rep.OK || rep.Summary.Passed != 3 {
+	if !rep.OK || rep.Summary.Passed != 4 {
 		t.Fatalf("%+v", rep.Results)
 	}
-	if rep.Results[2].Stderr != "err" {
-		t.Fatalf("stderr not recorded: %+v", rep.Results[2])
+	if rep.Results[3].Stderr != "err" || rep.Results[3].Actual != "" {
+		t.Fatalf("stdout stream should ignore stderr: %+v", rep.Results[3])
+	}
+}
+
+func TestRunNotesBetweenCommands(t *testing.T) {
+	body := "```console\n$ printf 'hello\\n'\nhello\n# next command\n$ printf 'bye\\n'\nbye\n```\n"
+	path := writeMD(t, body)
+	rep, err := RunPaths([]string{path}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK || rep.Summary.Passed != 2 {
+		t.Fatalf("%+v", rep.Results)
+	}
+	if rep.Results[0].Expected != "hello" {
+		t.Fatalf("comment was treated as output: %+v", rep.Results[0])
+	}
+}
+
+func TestRunUpdateKeepsNotes(t *testing.T) {
+	path := writeMD(t, "```console\n$ printf 'hello\\n'\nwrong\n# keep me\n```\n")
+	rep, err := RunPaths([]string{path}, Options{Update: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.OK || !rep.Results[0].Updated {
+		t.Fatalf("%+v", rep.Results)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "```console\n$ printf 'hello\\n'\nhello\n# keep me\n```\n"
+	if string(got) != want {
+		t.Fatalf("updated file:\n%s", got)
 	}
 }
 

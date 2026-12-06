@@ -75,6 +75,21 @@ func TestParseSessionPrompts(t *testing.T) {
 	}
 }
 
+func TestParseSessionSkipsNotes(t *testing.T) {
+	body := "$ printf 'hello\\n'\nhello\n# next\n$ printf 'bye\\n'\nbye\n"
+	s, ok := ParseSession(body, 1)
+	if !ok || len(s.Commands) != 2 {
+		t.Fatalf("session %+v ok=%v", s, ok)
+	}
+	if s.Commands[0].Expected != "hello" || len(s.Commands[0].Notes) != 1 || s.Commands[0].Notes[0] != "# next" {
+		t.Fatalf("cmd0 %+v", s.Commands[0])
+	}
+	again := RenderSession(s, nil, nil)
+	if again != body+"\n" && again != body {
+		t.Fatalf("round trip\n got: %q\nwant: %q", again, body)
+	}
+}
+
 func TestParseSessionRejectsProse(t *testing.T) {
 	if _, ok := ParseSession("echo hello\n", 1); ok {
 		t.Fatal("bare script should not be a session")

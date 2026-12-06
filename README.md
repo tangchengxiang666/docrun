@@ -62,7 +62,7 @@ With no file argument, docrun reads `README.md`. A sample that CI also runs live
 
 ## Writing a session
 
-Tag the fence `sh`, `bash`, or `console`. Put the command after `$ `. The lines that follow, until the next `$ `, are the expected stdout. A trailing `\` continues the command. A `> ` prompt on that continuation line is stripped and is not part of the command.
+Tag the fence `sh`, `bash`, or `console`. Put the command after `$ `. The lines that follow, until the next `$ `, are the expected terminal output: stdout, then stderr. A trailing `\` continues the command. A `> ` prompt on that continuation line is stripped and is not part of the command. A line that is only a `#` comment sits between commands as a note and is not compared. `--update` leaves that note in place.
 
 ````md
 ```console
@@ -76,7 +76,7 @@ $ false
 ```
 ````
 
-`[exit N]` is syntax, not output. When it is absent the command must exit 0. docrun compares stdout. Stderr is shown when a command fails, and is not compared unless you ask.
+`[exit N]` is syntax, not output. When it is absent the command must exit 0. The default comparison is stdout followed by stderr, which is what a terminal shows, without interleaving the two streams. `stream=stdout` or `stream=stderr` compares one of them. A line of real output that starts with `#` is also read as a note, so it cannot be asserted.
 
 Within one fence, the working directory and exported variables carry from one `$ ` line to the next. They do not carry into the next fence. Assignments that are not exported, aliases, functions, and shell options such as `set -e` do not carry. Commands read from `/dev/null`, not from a terminal. A line of output that itself starts with `$ ` is read as a new command.
 
@@ -86,7 +86,7 @@ These attributes go on the info string, after the language:
 | --- | --- |
 | `timeout=30s` | Per-command limit. Overrides `--timeout`. |
 | `dir=path` or `cwd=path` | Working directory, relative to the Markdown file unless it is absolute. |
-| `stream=stdout` | `stdout` (default), `stderr`, or `combined`. Combined is stdout followed by stderr, not a fused terminal. |
+| `stream=combined` | Default. Stdout followed by stderr. `stdout` or `stderr` compares one stream. |
 | `exit=N` | Expected exit code when a command has no `[exit N]` line. |
 | `fuzzy` | Normalize timestamps and the working directory before comparing. |
 | `network` | This fence may run network commands. See below. |
