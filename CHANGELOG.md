@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The default comparison is terminal output: stdout followed by stderr. `stream=stdout` and `stream=stderr` still select one stream.
+- A `#` comment between `$ ` commands is a note. It is not expected output, and `--update` keeps it.
+
+### 变更
+
+- 默认比较终端输出：标准输出后面接标准错误。`stream=stdout` 和 `stream=stderr` 仍可只比较一路。
+- `$ ` 命令之间的 `#` 注释是说明，不是期望输出。`--update` 会保留它。
+
 ## 0.1.0 - 2026-12-06
 
 First cut. docrun runs shell examples in Markdown. It is not tagged and it is not published.

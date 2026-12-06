@@ -15,9 +15,10 @@ Usage:
   docrun [flags] [file...]
 
 With no files, docrun reads README.md. Fenced sh, bash, and console blocks
-that contain "$ " prompts are executed. Output is compared with the lines
-that follow each prompt. Blocks without a prompt are ignored unless they
-carry the run attribute.
+that contain "$ " prompts are executed. The lines that follow each prompt are
+the expected terminal output (stdout, then stderr). A "# " comment between
+prompts is a note, not output. Blocks without a prompt are ignored unless
+they carry the run attribute. stream=stdout or stream=stderr compares one stream.
 
 Flags:
   -C, -dir directory

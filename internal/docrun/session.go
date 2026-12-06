@@ -11,6 +11,7 @@ type SessionCommand struct {
 	Line        int
 	PromptLines []string
 	TailLines   []string
+	Notes       []string // `#` lines in the tail; not part of the expected output
 	Script      string
 	Expected    string
 	Exit        int
@@ -64,11 +65,12 @@ func ParseSession(body string, bodyStartLine int) (Session, bool) {
 			tail = append(tail, lines[i])
 			i++
 		}
-		expected, exitCode, exitSet := splitExitMarker(tail)
+		expected, notes, exitCode, exitSet := splitTail(tail)
 		cmds = append(cmds, SessionCommand{
 			Line:        bodyStartLine + start,
 			PromptLines: prompts,
 			TailLines:   tail,
+			Notes:       notes,
 			Script:      scriptFromPrompts(prompts),
 			Expected:    expected,
 			Exit:        exitCode,
@@ -122,9 +124,21 @@ func scriptFromPrompts(lines []string) string {
 	return b.String()
 }
 
-func splitExitMarker(tail []string) (expected string, exitCode int, exitSet bool) {
+func isNoteLine(line string) bool {
+	return strings.HasPrefix(strings.TrimSpace(line), "#")
+}
+
+// splitTail separates expected output from `#` notes and a trailing `[exit N]`.
+// A line that is only a `#` comment is a note for the reader, not output.
+// That includes a program that prints a line starting with `#`: write that
+// assertion without a leading hash, or it will be skipped.
+func splitTail(tail []string) (expected string, notes []string, exitCode int, exitSet bool) {
 	var kept []string
 	for _, line := range tail {
+		if isNoteLine(line) {
+			notes = append(notes, line)
+			continue
+		}
 		m := exitLineRE.FindStringSubmatch(strings.TrimSpace(line))
 		if m == nil {
 			kept = append(kept, line)
@@ -139,9 +153,9 @@ func splitExitMarker(tail []string) (expected string, exitCode int, exitSet bool
 		exitSet = true
 	}
 	if len(kept) == 0 {
-		return "", exitCode, exitSet
+		return "", notes, exitCode, exitSet
 	}
-	return strings.Join(kept, "\n"), exitCode, exitSet
+	return strings.Join(kept, "\n"), notes, exitCode, exitSet
 }
 
 // RenderSession rebuilds a fence body. rewrite[i] replaces that command's
@@ -167,14 +181,16 @@ func RenderSession(s Session, rewrite []bool, newTails [][]string) string {
 }
 
 // TailFromOutput turns captured output and an exit code into expected lines.
-// A non-zero exit is recorded as a final `[exit N]` line.
-func TailFromOutput(output string, exitCode int) []string {
+// Notes are written back after the output and before `[exit N]`, so --update
+// does not drop comments that sit between commands.
+func TailFromOutput(output string, exitCode int, notes []string) []string {
 	output = strings.ReplaceAll(output, "\r\n", "\n")
 	output = strings.TrimSuffix(output, "\n")
 	var lines []string
 	if output != "" {
 		lines = strings.Split(output, "\n")
 	}
+	lines = append(lines, notes...)
 	if exitCode != 0 {
 		lines = append(lines, "[exit "+strconv.Itoa(exitCode)+"]")
 	}

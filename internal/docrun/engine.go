@@ -187,7 +187,9 @@ func runFile(path string, opt Options, env []string) (fileRun, error) {
 		fuzzy := opt.Fuzzy || block.Attr.Fuzzy
 		stream := block.Attr.Stream
 		if stream == "" {
-			stream = "stdout"
+			// README sessions are copied from a terminal, which shows both
+			// streams. stdout and stderr are still available via stream=.
+			stream = "combined"
 		}
 		session, ok := ParseSession(block.Body, block.BodyStartLine)
 		if ok {
@@ -345,7 +347,7 @@ func runSession(file, dir string, env []string, opt Options, block Block, sessio
 			res.Updated = true
 			res.Expected = fresh
 			rewrite[i] = true
-			newTails[i] = TailFromOutput(fresh, got.ExitCode)
+			newTails[i] = TailFromOutput(fresh, got.ExitCode, cmd.Notes)
 			changed = true
 			results = append(results, res)
 			continue
